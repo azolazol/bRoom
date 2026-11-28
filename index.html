@@ -1,0 +1,1690 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="author" content="azolpharm" />
+  <title>BACKROOMS: FADED / VIVID — 2D 기억 미로</title>
+  <style>
+    :root {
+      --bg-deep: #0b0b09;
+      --panel-bg: rgba(18, 17, 13, 0.92);
+      --border-dim: rgba(214, 194, 118, 0.22);
+      --text-main: #ede6cc;
+      --text-muted: #9e967a;
+      --accent-yellow: #d9c26c;
+      --accent-vivid: #5eead4;
+      --accent-faded: #9ca3af;
+      --accent-danger: #f87171;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-deep);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+    }
+
+    #app {
+      display: flex;
+      flex-direction: column;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Top HUD */
+    header.hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: var(--panel-bg);
+      border-bottom: 1px solid var(--border-dim);
+      z-index: 10;
+      flex-wrap: wrap;
+    }
+
+    .hud-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .hud-title {
+      font-size: 14px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--accent-yellow);
+      white-space: nowrap;
+    }
+
+    .floor-badge {
+      font-size: 12px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(217, 194, 108, 0.14);
+      border: 1px solid rgba(217, 194, 108, 0.3);
+      color: var(--text-main);
+      white-space: nowrap;
+    }
+
+    .hud-stats {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex: 1;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    .stat-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+    }
+
+    .stat-label {
+      color: var(--text-muted);
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .clarity-bar-wrap {
+      width: 110px;
+      height: 9px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .clarity-bar-fill {
+      height: 100%;
+      width: 100%;
+      background: linear-gradient(90deg, #f87171, #d9c26c 45%, #5eead4);
+      transition: width 0.15s ease-out;
+    }
+
+    .stat-value {
+      font-variant-numeric: tabular-nums;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .room-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 3px 9px;
+      border-radius: 999px;
+      letter-spacing: 0.04em;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .room-pill.normal {
+      background: rgba(217, 194, 108, 0.15);
+      border-color: rgba(217, 194, 108, 0.35);
+      color: var(--accent-yellow);
+    }
+    .room-pill.faded {
+      background: rgba(156, 163, 175, 0.15);
+      border-color: rgba(156, 163, 175, 0.35);
+      color: var(--accent-faded);
+    }
+    .room-pill.vivid {
+      background: rgba(94, 234, 212, 0.16);
+      border-color: rgba(94, 234, 212, 0.45);
+      color: var(--accent-vivid);
+    }
+
+    .hud-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    button.btn {
+      appearance: none;
+      border: 1px solid var(--border-dim);
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--text-main);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, transform 0.1s;
+      white-space: nowrap;
+    }
+    button.btn:hover {
+      background: rgba(217, 194, 108, 0.16);
+      border-color: rgba(217, 194, 108, 0.45);
+    }
+    button.btn:active {
+      transform: scale(0.97);
+    }
+    button.btn.primary {
+      background: var(--accent-yellow);
+      color: #14120b;
+      border-color: var(--accent-yellow);
+    }
+    button.btn.primary:hover {
+      background: #e6d17f;
+    }
+
+    /* Canvas Stage */
+    .stage {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      overflow: hidden;
+      background: #070705;
+    }
+
+    canvas#gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+    }
+
+    /* Toast message */
+    .toast {
+      position: absolute;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(15, 14, 10, 0.9);
+      border: 1px solid rgba(217, 194, 108, 0.4);
+      color: var(--text-main);
+      padding: 7px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s, transform 0.25s;
+      z-index: 15;
+      white-space: nowrap;
+      max-width: 90%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Touch controls (visible on touch or small screens, or toggled) */
+    .touch-controls {
+      position: absolute;
+      inset: auto 14px 14px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 44px);
+      grid-template-rows: repeat(3, 44px);
+      gap: 4px;
+      pointer-events: auto;
+      opacity: 0.72;
+    }
+
+    .dpad-btn {
+      background: rgba(20, 19, 14, 0.85);
+      border: 1px solid rgba(217, 194, 108, 0.35);
+      border-radius: 10px;
+      color: var(--text-main);
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+    }
+    .dpad-btn:active, .dpad-btn.active {
+      background: rgba(217, 194, 108, 0.35);
+    }
+    .dpad-empty {
+      pointer-events: none;
+    }
+
+    .pulse-touch-btn {
+      pointer-events: auto;
+      width: 68px;
+      height: 68px;
+      border-radius: 50%;
+      background: rgba(94, 234, 212, 0.16);
+      border: 1.5px solid rgba(94, 234, 212, 0.55);
+      color: var(--accent-vivid);
+      font-size: 11px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: none;
+      opacity: 0.85;
+    }
+    .pulse-touch-btn:active {
+      transform: scale(0.95);
+      background: rgba(94, 234, 212, 0.32);
+    }
+
+    @media (hover: hover) and (pointer: fine) and (min-width: 820px) {
+      .touch-controls.auto-hide {
+        opacity: 0.35;
+      }
+      .touch-controls.auto-hide:hover {
+        opacity: 0.9;
+      }
+    }
+
+    /* Overlay Modals */
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(8, 8, 6, 0.82);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 30;
+    }
+    .overlay.hidden {
+      display: none;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 480px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: #15140f;
+      border: 1px solid rgba(217, 194, 108, 0.35);
+      border-radius: 14px;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+      transition: max-width 0.2s ease;
+    }
+
+    .modal-card.large {
+      max-width: 660px;
+      padding: 28px 30px;
+    }
+
+    .modal-card.large h2 {
+      font-size: 24px;
+    }
+
+    .modal-card.large p,
+    .modal-card.large .legend-list {
+      font-size: 14.5px;
+    }
+
+    /* Star Wars Opening Crawl */
+    .crawl-overlay {
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at center, #14120a 0%, #050504 80%);
+      overflow: hidden;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+    }
+    .crawl-overlay.hidden {
+      display: none;
+    }
+    .crawl-perspective {
+      position: relative;
+      width: 100%;
+      max-width: 680px;
+      height: 100%;
+      perspective: 340px;
+      overflow: hidden;
+      mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,1) 24%, rgba(0,0,0,1) 88%, transparent 100%);
+      -webkit-mask-image: linear-gradient(to bottom, transparent 0%, rgba(0,0,0,1) 24%, rgba(0,0,0,1) 88%, transparent 100%);
+    }
+    .crawl-content {
+      position: absolute;
+      top: 100%;
+      left: 6%;
+      right: 6%;
+      text-align: center;
+      color: #e6cb67;
+      transform-origin: 50% 100%;
+      transform: rotateX(24deg);
+      animation: starWarsCrawl 26s linear forwards;
+    }
+    .crawl-content .crawl-ep {
+      font-size: 14px;
+      letter-spacing: 0.28em;
+      color: #5eead4;
+      margin-bottom: 10px;
+      font-weight: 700;
+    }
+    .crawl-content h1 {
+      font-size: 32px;
+      letter-spacing: 0.1em;
+      margin: 0 0 22px 0;
+      color: #f3dc7a;
+    }
+    .crawl-content p {
+      font-size: 19px;
+      line-height: 1.85;
+      margin: 0 0 22px 0;
+      font-weight: 600;
+      word-break: keep-all;
+    }
+    @keyframes starWarsCrawl {
+      0% {
+        top: 96%;
+      }
+      100% {
+        top: -155%;
+      }
+    }
+    .crawl-skip {
+      position: absolute;
+      bottom: 22px;
+      right: 22px;
+      z-index: 45;
+      padding: 10px 18px;
+      font-size: 13px;
+    }
+    .touch-hint {
+      position: absolute;
+      bottom: 16px;
+      left: 16px;
+      font-size: 11px;
+      color: rgba(237, 230, 204, 0.55);
+      background: rgba(15, 14, 10, 0.6);
+      padding: 5px 10px;
+      border-radius: 999px;
+      border: 1px solid rgba(217, 194, 108, 0.2);
+      pointer-events: none;
+      z-index: 11;
+    }
+    @media (hover: hover) and (pointer: fine) {
+      .touch-hint {
+        display: none;
+      }
+    }
+
+    .modal-card h2 {
+      margin: 0 0 8px 0;
+      font-size: 20px;
+      color: var(--accent-yellow);
+      letter-spacing: 0.03em;
+    }
+
+    .modal-card p {
+      margin: 0 0 14px 0;
+      font-size: 13.5px;
+      line-height: 1.6;
+      color: var(--text-main);
+    }
+
+    .legend-list {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 16px;
+      font-size: 12.5px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      margin-top: 3px;
+      flex-shrink: 0;
+    }
+
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .kbd {
+      display: inline-block;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(255, 255, 255, 0.1);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 11px;
+      font-family: monospace;
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="hud">
+      <div class="hud-brand">
+        <span class="hud-title">BACKROOMS // 기억 미로</span>
+        <span class="floor-badge" id="floorBadge">LEVEL 01</span>
+        <span class="stat-label" style="font-size:11px;">by azolpharm</span>
+      </div>
+
+      <div class="hud-stats">
+        <div class="stat-group">
+          <span class="stat-label">기억 선명도</span>
+          <div class="clarity-bar-wrap">
+            <div class="clarity-bar-fill" id="clarityBar"></div>
+          </div>
+          <span class="stat-value" id="clarityText">100%</span>
+        </div>
+
+        <div class="stat-group">
+          <span class="stat-label">기억 파편</span>
+          <span class="stat-value" id="fragmentText">0 / 3</span>
+        </div>
+
+        <span class="room-pill normal" id="roomTypePill">황색 복도</span>
+      </div>
+
+      <div class="hud-actions">
+        <button class="btn" id="pulseBtn" title="기억 집중 (Space)">집중 [Space]</button>
+        <button class="btn" id="pauseBtn" title="일시정지 (P)">⏸ 일시정지</button>
+        <button class="btn" id="muteBtn" title="사운드 켜기/끄기">🔊 소리</button>
+        <button class="btn" id="helpBtn" title="게임 규칙 크게 보기">게임규칙</button>
+        <button class="btn primary" id="restartBtn">새 미로</button>
+      </div>
+    </header>
+
+    <div class="stage" id="stage">
+      <canvas id="gameCanvas"></canvas>
+      <div class="toast" id="toast"></div>
+
+      <div class="touch-hint">화면을 손가락으로 터치해 드래그하면 이동합니다</div>
+
+      <div class="touch-controls auto-hide" id="touchControls">
+        <div></div>
+        <button class="pulse-touch-btn" id="touchPulseBtn" aria-label="기억 집중">
+          <span>기억</span>
+          <span>집중</span>
+        </button>
+      </div>
+
+      <!-- Star Wars Style Intro Crawl -->
+      <div class="crawl-overlay" id="crawlOverlay">
+        <div class="crawl-perspective">
+          <div class="crawl-content" id="crawlContent">
+            <div class="crawl-ep">LEVEL 01 // CREATED BY AZOLPHARM</div>
+            <h1>BACKROOMS: FADED / VIVID</h1>
+            <p>
+              끝없이 이어진 눅눅한 황색 복도,<br>
+              형광등의 낮은 윙윙거림 속에 당신은 홀로 깨어났습니다.
+            </p>
+            <p>
+              이 미로에는 두 가지 기억의 방이 공존합니다.<br>
+              <strong>선명한 방</strong>에서는 기억 선명도를 되찾고<br>
+              미로 탈출에 필요한 <strong>기억 파편 3개</strong>를 얻을 수 있습니다.
+            </p>
+            <p>
+              반면 <strong>기억이 퇴색된 방</strong>에 발을 들이면<br>
+              시야가 좁아지고, 이미 외웠던 지도의 기억마저<br>
+              안개처럼 서서히 지워지기 시작합니다.
+            </p>
+            <p>
+              선명도가 0%가 되기 전에 파편 3개를 모아<br>
+              잠긴 비상 탈출구(EXIT)를 열고 다음 층으로 향하세요.<br>
+              (PC: WASD·마우스·Space / 모바일: 화면 터치 드래그)
+            </p>
+          </div>
+        </div>
+        <button class="btn primary crawl-skip" id="crawlSkipBtn">탐색 시작 (건너뛰기)</button>
+      </div>
+
+      <!-- Start / Help / Result Modal -->
+      <div class="overlay" id="modalOverlay">
+        <div class="modal-card">
+          <h2 id="modalTitle">끝없는 방, 지워지는 기억</h2>
+          <p id="modalDesc">
+            형광등이 윙윙거리는 백룸의 미로 속에 갇혔습니다. 제한된 손전등 시야에 의지해
+            <strong>선명한 방</strong>에서 <strong>기억 파편 3개</strong>를 모으고,
+            잠긴 비상 탈출구를 열어 다음 층으로 탈출하세요.
+          </p>
+          <div class="legend-list" id="modalLegend">
+            <div class="legend-item">
+              <span class="dot" style="background:#5eead4;"></span>
+              <div><strong>선명한 방 (Vivid Room)</strong>: 기억 선명도를 회복하고 파편을 얻습니다. 주변 지형이 기억에 영구 각인됩니다.</div>
+            </div>
+            <div class="legend-item">
+              <span class="dot" style="background:#9ca3af;"></span>
+              <div><strong>기억이 퇴색된 방 (Faded Room)</strong>: 머물수록 선명도가 떨어지고, 이미 외웠던 미니맵의 기억이 서서히 지워집니다.</div>
+            </div>
+            <div class="legend-item">
+              <span class="dot" style="background:#d9c26c;"></span>
+              <div><strong>조작법</strong>: PC는 <span class="kbd">WASD</span> / 방향키 이동 + 마우스 시야 + <span class="kbd">Space</span> 기억 집중 + <span class="kbd">P</span> 일시정지. 모바일은 <strong>화면을 손가락으로 터치·드래그</strong>해 이동합니다.</div>
+            </div>
+          </div>
+          <div class="modal-actions" style="justify-content:space-between; align-items:center;">
+            <span style="font-size:11.5px; color:var(--text-muted);">제작자: azolpharm</span>
+            <button class="btn primary" id="modalActionBtn">미로 탐색 시작</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // --- DOM Elements ---
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const stage = document.getElementById('stage');
+
+      const floorBadge = document.getElementById('floorBadge');
+      const clarityBar = document.getElementById('clarityBar');
+      const clarityText = document.getElementById('clarityText');
+      const fragmentText = document.getElementById('fragmentText');
+      const roomTypePill = document.getElementById('roomTypePill');
+      const toastEl = document.getElementById('toast');
+
+      const pulseBtn = document.getElementById('pulseBtn');
+      const pauseBtn = document.getElementById('pauseBtn');
+      const muteBtn = document.getElementById('muteBtn');
+      const helpBtn = document.getElementById('helpBtn');
+      const restartBtn = document.getElementById('restartBtn');
+      const touchPulseBtn = document.getElementById('touchPulseBtn');
+
+      const crawlOverlay = document.getElementById('crawlOverlay');
+      const crawlContent = document.getElementById('crawlContent');
+      const crawlSkipBtn = document.getElementById('crawlSkipBtn');
+
+      const modalOverlay = document.getElementById('modalOverlay');
+      const modalCard = modalOverlay.querySelector('.modal-card');
+      const modalTitle = document.getElementById('modalTitle');
+      const modalDesc = document.getElementById('modalDesc');
+      const modalLegend = document.getElementById('modalLegend');
+      const modalActionBtn = document.getElementById('modalActionBtn');
+
+      // --- Audio Synthesizer (Web Audio API) ---
+      const Sound = (() => {
+        let audioCtx = null;
+        let muted = false;
+        let humGain = null;
+        let humOsc = null;
+        let started = false;
+
+        function init() {
+          if (started) return;
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            audioCtx = new AC();
+            // Subtle Backrooms 60Hz fluorescent hum
+            humOsc = audioCtx.createOscillator();
+            humOsc.type = 'sawtooth';
+            humOsc.frequency.value = 60;
+
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.value = 180;
+
+            humGain = audioCtx.createGain();
+            humGain.gain.value = muted ? 0 : 0.018;
+
+            humOsc.connect(filter);
+            filter.connect(humGain);
+            humGain.connect(audioCtx.destination);
+            humOsc.start();
+            started = true;
+          } catch (_) {
+            // Audio blocked or unsupported
+          }
+        }
+
+        function resume() {
+          if (!started) init();
+          if (audioCtx && audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(() => {});
+          }
+        }
+
+        function toggleMute() {
+          muted = !muted;
+          if (humGain && audioCtx) {
+            humGain.gain.setTargetAtTime(muted ? 0 : 0.018, audioCtx.currentTime, 0.05);
+          }
+          muteBtn.textContent = muted ? '🔇 음소거' : '🔊 소리';
+        }
+
+        function tone(freq, duration, type = 'sine', vol = 0.08, slideTo = null) {
+          if (muted || !audioCtx) return;
+          try {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, now);
+            if (slideTo) {
+              osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+            }
+            g.gain.setValueAtTime(vol, now);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+            osc.connect(g);
+            g.connect(audioCtx.destination);
+            osc.start(now);
+            osc.stop(now + duration);
+          } catch (_) {}
+        }
+
+        function playVivid() {
+          tone(523.25, 0.22, 'sine', 0.07);
+          setTimeout(() => tone(659.25, 0.3, 'sine', 0.07), 80);
+        }
+
+        function playFragment() {
+          tone(587.33, 0.16, 'triangle', 0.09);
+          setTimeout(() => tone(880, 0.35, 'sine', 0.1), 90);
+        }
+
+        function playFadedStep() {
+          tone(110, 0.12, 'sawtooth', 0.025, 75);
+        }
+
+        function playPulse() {
+          tone(320, 0.45, 'sine', 0.08, 640);
+        }
+
+        function playExitOpen() {
+          tone(440, 0.2, 'triangle', 0.09);
+          setTimeout(() => tone(554.37, 0.2, 'triangle', 0.09), 110);
+          setTimeout(() => tone(659.25, 0.4, 'triangle', 0.1), 220);
+        }
+
+        return { resume, toggleMute, playVivid, playFragment, playFadedStep, playPulse, playExitOpen };
+      })();
+
+      // --- Game Constants & State ---
+      const CELL = 52;
+      const ROOM_NORMAL = 0;
+      const ROOM_FADED = 1;
+      const ROOM_VIVID = 2;
+
+      const state = {
+        level: 1,
+        cols: 15,
+        rows: 15,
+        grid: [],        // 1 = wall, 0 = floor
+        roomType: [],    // 0 = normal, 1 = faded, 2 = vivid
+        memory: [],      // 0..1 visibility memory strength
+        anchored: [],    // boolean: vivid rooms & nearby cells stay anchored longer
+        player: {
+          x: 0,
+          y: 0,
+          angle: 0,
+          radius: 11,
+          speed: 175
+        },
+        clarity: 100,
+        fragments: [],   // { cx, cy, collected }
+        collectedCount: 0,
+        totalFragments: 3,
+        exit: { cx: 1, cy: 1, unlocked: false },
+        pulseTimer: 0,
+        pulseCooldown: 0,
+        lastRoomType: ROOM_NORMAL,
+        fadeSoundTimer: 0,
+        paused: true,
+        gameOver: false,
+        modalMode: 'start', // 'start' | 'help' | 'win' | 'lose'
+        keys: new Set(),
+        touchDir: { x: 0, y: 0 },
+        touchJoy: { active: false, id: null, ox: 0, oy: 0, cx: 0, cy: 0 },
+        mouse: { x: 0, y: 0, active: false },
+        time: 0,
+        bestLevel: 1,
+        rafId: null
+      };
+
+      try {
+        const saved = localStorage.getItem('backrooms_best_level');
+        if (saved) state.bestLevel = Math.max(1, parseInt(saved, 10) || 1);
+      } catch (_) {}
+
+      let toastTimer = null;
+      function showToast(msg, duration = 2200) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('show'), duration);
+      }
+
+      // --- Maze Generation (Randomized DFS + Backrooms Loops) ---
+      function generateLevel(level) {
+        const size = Math.min(25, 13 + Math.floor((level - 1) / 1) * 2);
+        state.cols = size;
+        state.rows = size;
+
+        const grid = Array.from({ length: size }, () => Array(size).fill(1));
+        const roomType = Array.from({ length: size }, () => Array(size).fill(ROOM_NORMAL));
+        const memory = Array.from({ length: size }, () => Array(size).fill(0));
+        const anchored = Array.from({ length: size }, () => Array(size).fill(false));
+
+        function carve(cx, cy) {
+          grid[cy][cx] = 0;
+          const dirs = [
+            [0, -2], [2, 0], [0, 2], [-2, 0]
+          ].sort(() => Math.random() - 0.5);
+
+          for (const [dx, dy] of dirs) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx > 0 && nx < size - 1 && ny > 0 && ny < size - 1 && grid[ny][nx] === 1) {
+              grid[cy + dy / 2][cx + dx / 2] = 0;
+              carve(nx, ny);
+            }
+          }
+        }
+
+        carve(1, 1);
+
+        // Add liminal loops (backrooms feel: interconnected rooms rather than pure tree)
+        const loopCount = Math.floor(size * 1.1);
+        for (let i = 0; i < loopCount; i++) {
+          const rx = 1 + Math.floor(Math.random() * (size - 2));
+          const ry = 1 + Math.floor(Math.random() * (size - 2));
+          if (grid[ry][rx] === 1) {
+            const openH = grid[ry][rx - 1] === 0 && grid[ry][rx + 1] === 0;
+            const openV = grid[ry - 1][rx] === 0 && grid[ry + 1][rx] === 0;
+            if (openH || openV) {
+              grid[ry][rx] = 0;
+            }
+          }
+        }
+
+        // Collect all floor cells
+        const floorCells = [];
+        for (let y = 1; y < size - 1; y++) {
+          for (let x = 1; x < size - 1; x++) {
+            if (grid[y][x] === 0 && !(x === 1 && y === 1)) {
+              floorCells.push({ x, y, dist: Math.hypot(x - 1, y - 1) });
+            }
+          }
+        }
+
+        // Sort by distance from start to place Exit far away
+        floorCells.sort((a, b) => b.dist - a.dist);
+        const exitCell = floorCells[0] || { x: size - 2, y: size - 2 };
+        state.exit = { cx: exitCell.x, cy: exitCell.y, unlocked: false };
+
+        // Place Vivid Rooms & Memory Fragments (3 spread out)
+        const fragments = [];
+        const minSpacing = Math.max(4, Math.floor(size / 3.5));
+        const shuffledFloors = floorCells.slice(1).sort(() => Math.random() - 0.5);
+
+        for (const cell of shuffledFloors) {
+          if (fragments.length >= state.totalFragments) break;
+          if (cell.dist < 3.5) continue;
+          const tooClose = fragments.some(f => Math.hypot(f.cx - cell.x, f.cy - cell.y) < minSpacing);
+          if (!tooClose) {
+            fragments.push({ cx: cell.x, cy: cell.y, collected: false });
+            roomType[cell.y][cell.x] = ROOM_VIVID;
+          }
+        }
+        // Fallback if maze was tight
+        while (fragments.length < state.totalFragments && shuffledFloors.length > fragments.length) {
+          const c = shuffledFloors[fragments.length];
+          fragments.push({ cx: c.x, cy: c.y, collected: false });
+          roomType[c.y][c.x] = ROOM_VIVID;
+        }
+
+        // Add 1-2 extra Vivid rest rooms & several Faded room clusters
+        const vividExtras = 1 + Math.floor(level / 2);
+        let placedVivid = 0;
+        for (const cell of shuffledFloors) {
+          if (placedVivid >= vividExtras) break;
+          if (roomType[cell.y][cell.x] === ROOM_NORMAL && cell.dist > 3) {
+            roomType[cell.y][cell.x] = ROOM_VIVID;
+            placedVivid++;
+          }
+        }
+
+        // Faded rooms increase with level
+        const fadedRatio = Math.min(0.42, 0.20 + (level - 1) * 0.04);
+        for (const cell of floorCells) {
+          if (cell.x === exitCell.x && cell.y === exitCell.y) continue;
+          if (roomType[cell.y][cell.x] === ROOM_NORMAL && cell.dist > 2 && Math.random() < fadedRatio) {
+            roomType[cell.y][cell.x] = ROOM_FADED;
+          }
+        }
+
+        state.grid = grid;
+        state.roomType = roomType;
+        state.memory = memory;
+        state.anchored = anchored;
+        state.fragments = fragments;
+        state.collectedCount = 0;
+
+        state.player.x = 1.5 * CELL;
+        state.player.y = 1.5 * CELL;
+        state.player.angle = 0;
+        state.clarity = 100;
+        state.pulseTimer = 0;
+        state.pulseCooldown = 0;
+        state.lastRoomType = ROOM_NORMAL;
+        state.gameOver = false;
+
+        // Anchor starting cell
+        memory[1][1] = 1;
+        anchored[1][1] = true;
+
+        updateHUD();
+      }
+
+      // --- Collision & Raycasting ---
+      function isWall(cx, cy) {
+        if (cx < 0 || cy < 0 || cx >= state.cols || cy >= state.rows) return true;
+        return state.grid[cy][cx] === 1;
+      }
+
+      function movePlayer(dx, dy) {
+        const r = state.player.radius;
+        const nx = state.player.x + dx;
+        const ny = state.player.y + dy;
+
+        if (!collides(nx, state.player.y, r)) {
+          state.player.x = nx;
+        }
+        if (!collides(state.player.x, ny, r)) {
+          state.player.y = ny;
+        }
+      }
+
+      function collides(px, py, r) {
+        const minX = Math.floor((px - r) / CELL);
+        const maxX = Math.floor((px + r) / CELL);
+        const minY = Math.floor((py - r) / CELL);
+        const maxY = Math.floor((py + r) / CELL);
+        for (let y = minY; y <= maxY; y++) {
+          for (let x = minX; x <= maxX; x++) {
+            if (isWall(x, y)) return true;
+          }
+        }
+        return false;
+      }
+
+      function castRay(ox, oy, angle, maxDist) {
+        const step = 4;
+        const cos = Math.cos(angle);
+        const sin = Math.sin(angle);
+        let dist = 0;
+        while (dist < maxDist) {
+          dist += step;
+          const rx = ox + cos * dist;
+          const ry = oy + sin * dist;
+          const cx = Math.floor(rx / CELL);
+          const cy = Math.floor(ry / CELL);
+          if (isWall(cx, cy)) {
+            return { x: rx, y: ry, dist };
+          }
+        }
+        return { x: ox + cos * maxDist, y: oy + sin * maxDist, dist: maxDist };
+      }
+
+      function hasLineOfSight(x1, y1, x2, y2) {
+        const dx = x2 - x1;
+        const dy = y2 - y1;
+        const dist = Math.hypot(dx, dy);
+        const steps = Math.ceil(dist / 8);
+        for (let i = 1; i < steps; i++) {
+          const t = i / steps;
+          const cx = Math.floor((x1 + dx * t) / CELL);
+          const cy = Math.floor((y1 + dy * t) / CELL);
+          if (isWall(cx, cy)) return false;
+        }
+        return true;
+      }
+
+      // --- HUD & Modals ---
+      function updateHUD() {
+        floorBadge.textContent = `LEVEL ${String(state.level).padStart(2, '0')}`;
+        const pct = Math.max(0, Math.min(100, Math.round(state.clarity)));
+        clarityBar.style.width = `${pct}%`;
+        clarityText.textContent = `${pct}%`;
+        fragmentText.textContent = `${state.collectedCount} / ${state.totalFragments}`;
+
+        const cx = Math.floor(state.player.x / CELL);
+        const cy = Math.floor(state.player.y / CELL);
+        const rType = (!isWall(cx, cy) && state.roomType[cy]) ? state.roomType[cy][cx] : ROOM_NORMAL;
+
+        roomTypePill.className = 'room-pill';
+        if (rType === ROOM_FADED) {
+          roomTypePill.classList.add('faded');
+          roomTypePill.textContent = '기억이 퇴색된 방';
+        } else if (rType === ROOM_VIVID) {
+          roomTypePill.classList.add('vivid');
+          roomTypePill.textContent = '선명한 방';
+        } else {
+          roomTypePill.classList.add('normal');
+          roomTypePill.textContent = '황색 복도';
+        }
+
+        if (state.pulseCooldown > 0) {
+          pulseBtn.textContent = `집중 (${Math.ceil(state.pulseCooldown)}s)`;
+          pulseBtn.disabled = true;
+          pulseBtn.style.opacity = '0.55';
+        } else {
+          pulseBtn.textContent = '집중 [Space]';
+          pulseBtn.disabled = false;
+          pulseBtn.style.opacity = '1';
+        }
+      }
+
+      function openModal(mode) {
+        state.modalMode = mode;
+        state.paused = true;
+        modalOverlay.classList.remove('hidden');
+        modalCard.classList.toggle('large', mode === 'help' || mode === 'pause');
+        pauseBtn.textContent = '▶ 재개';
+
+        if (mode === 'start' || mode === 'help') {
+          modalTitle.textContent = '게임 규칙 — 끝없는 방, 지워지는 기억';
+          modalDesc.innerHTML =
+            '형광등이 윙윙거리는 백룸의 미로 속에 갇혔습니다. 제한된 손전등 시야에 의지해 ' +
+            '<strong>선명한 방</strong>에서 <strong>기억 파편 3개</strong>를 모으고, ' +
+            '잠긴 비상 탈출구를 열어 다음 층으로 탈출하세요.';
+          modalLegend.style.display = 'grid';
+          modalActionBtn.textContent = mode === 'start' ? '미로 탐색 시작' : '계속하기 (재개)';
+        } else if (mode === 'pause') {
+          modalTitle.textContent = '일시정지 (PAUSED)';
+          modalDesc.innerHTML =
+            `현재 <strong>LEVEL ${String(state.level).padStart(2, '0')}</strong> 탐색 중입니다. ` +
+            `남은 기억 선명도 <strong>${Math.round(state.clarity)}%</strong> · 수집한 파편 <strong>${state.collectedCount} / ${state.totalFragments}</strong>`;
+          modalLegend.style.display = 'grid';
+          modalActionBtn.textContent = '게임 계속하기';
+        } else if (mode === 'win') {
+          modalTitle.textContent = `LEVEL ${String(state.level).padStart(2, '0')} 탈출 성공`;
+          modalDesc.innerHTML =
+            `선명한 기억을 끝까지 붙잡아 출구를 찾았습니다. (남은 선명도: <strong>${Math.round(state.clarity)}%</strong>)<br>` +
+            `다음 층은 더 넓고, 기억이 퇴색된 방이 더 많아집니다.`;
+          modalLegend.style.display = 'none';
+          modalActionBtn.textContent = `LEVEL ${String(state.level + 1).padStart(2, '0')} 진입`;
+        } else if (mode === 'lose') {
+          modalTitle.textContent = '기억이 완전히 퇴색되었습니다';
+          modalDesc.innerHTML =
+            `끝없는 황색 복도 속에서 자신이 어디서 왔는지조차 잊어버렸습니다.<br>` +
+            `도달 최고 층수: <strong>LEVEL ${String(state.bestLevel).padStart(2, '0')}</strong>`;
+          modalLegend.style.display = 'none';
+          modalActionBtn.textContent = '다시 깨어나기';
+        }
+      }
+
+      function closeModal() {
+        modalOverlay.classList.add('hidden');
+        state.paused = false;
+        pauseBtn.textContent = '⏸ 일시정지';
+      }
+
+      function togglePause() {
+        if (!crawlOverlay.classList.contains('hidden')) {
+          finishCrawl();
+          return;
+        }
+        if (state.gameOver) return;
+        if (state.paused) {
+          closeModal();
+        } else {
+          openModal('pause');
+        }
+      }
+
+      function finishCrawl() {
+        if (crawlOverlay.classList.contains('hidden')) return;
+        crawlOverlay.classList.add('hidden');
+        state.paused = false;
+        pauseBtn.textContent = '⏸ 일시정지';
+        showToast('선명한 방에서 기억 파편 3개를 찾으세요.');
+      }
+
+      function triggerPulse() {
+        if (state.paused || state.gameOver || state.pulseCooldown > 0) return;
+        if (state.clarity <= 12) {
+          showToast('선명도가 너무 낮아 기억을 집중할 수 없습니다.');
+          return;
+        }
+        Sound.resume();
+        Sound.playPulse();
+        state.clarity = Math.max(5, state.clarity - 10);
+        state.pulseTimer = 2.6;
+        state.pulseCooldown = 5.0;
+
+        // Briefly reveal nearby memory
+        const px = Math.floor(state.player.x / CELL);
+        const py = Math.floor(state.player.y / CELL);
+        for (let dy = -3; dy <= 3; dy++) {
+          for (let dx = -3; dx <= 3; dx++) {
+            const nx = px + dx;
+            const ny = py + dy;
+            if (nx >= 0 && ny >= 0 && nx < state.cols && ny < state.rows) {
+              if (Math.hypot(dx, dy) <= 3.2) {
+                state.memory[ny][nx] = Math.max(state.memory[ny][nx], 0.85);
+              }
+            }
+          }
+        }
+        showToast('기억 집중: 주변 구조와 목표 방향이 희미하게 떠오릅니다.');
+      }
+
+      // --- Update Loop ---
+      function update(dt) {
+        state.time += dt;
+        if (state.paused || state.gameOver) return;
+
+        if (state.pulseTimer > 0) state.pulseTimer = Math.max(0, state.pulseTimer - dt);
+        if (state.pulseCooldown > 0) state.pulseCooldown = Math.max(0, state.pulseCooldown - dt);
+
+        // Movement vector
+        let mx = state.touchDir.x;
+        let my = state.touchDir.y;
+        if (state.keys.has('KeyW') || state.keys.has('ArrowUp')) my -= 1;
+        if (state.keys.has('KeyS') || state.keys.has('ArrowDown')) my += 1;
+        if (state.keys.has('KeyA') || state.keys.has('ArrowLeft')) mx -= 1;
+        if (state.keys.has('KeyD') || state.keys.has('ArrowRight')) mx += 1;
+
+        const mag = Math.hypot(mx, my);
+        if (mag > 0) {
+          mx /= mag;
+          my /= mag;
+          movePlayer(mx * state.player.speed * dt, my * state.player.speed * dt);
+          if (!state.mouse.active) {
+            state.player.angle = Math.atan2(my, mx);
+          }
+        }
+
+        // Aim with mouse if active
+        if (state.mouse.active) {
+          const cx = canvas.width / 2;
+          const cy = canvas.height / 2;
+          state.player.angle = Math.atan2(state.mouse.y - cy, state.mouse.x - cx);
+        }
+
+        const pcx = Math.floor(state.player.x / CELL);
+        const pcy = Math.floor(state.player.y / CELL);
+        const curRoom = (!isWall(pcx, pcy) && state.roomType[pcy]) ? state.roomType[pcy][pcx] : ROOM_NORMAL;
+
+        // Room transition feedback
+        if (curRoom !== state.lastRoomType) {
+          if (curRoom === ROOM_VIVID) {
+            Sound.playVivid();
+            showToast('선명한 방: 기억이 또렷해집니다.');
+          } else if (curRoom === ROOM_FADED) {
+            Sound.playFadedStep();
+            showToast('기억이 퇴색된 방: 지나온 길이 흐려집니다...');
+          }
+          state.lastRoomType = curRoom;
+        }
+
+        // Memory Clarity dynamics
+        if (curRoom === ROOM_VIVID) {
+          state.clarity = Math.min(100, state.clarity + 18 * dt);
+          // Anchor nearby cells permanently in memory
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              const nx = pcx + dx;
+              const ny = pcy + dy;
+              if (nx >= 0 && ny >= 0 && nx < state.cols && ny < state.rows) {
+                state.anchored[ny][nx] = true;
+                state.memory[ny][nx] = 1;
+              }
+            }
+          }
+        } else if (curRoom === ROOM_FADED) {
+          state.clarity -= 6.8 * dt;
+          state.fadeSoundTimer -= dt;
+          if (state.fadeSoundTimer <= 0) {
+            Sound.playFadedStep();
+            state.fadeSoundTimer = 1.6;
+          }
+        } else {
+          // Gentle ambient drain in endless yellow corridors
+          state.clarity -= 0.9 * dt;
+        }
+
+        // Update Memory Map (fade non-anchored cells, faster when inside Faded Room)
+        const fadeRate = curRoom === ROOM_FADED ? 0.14 : 0.015;
+        for (let y = 0; y < state.rows; y++) {
+          for (let x = 0; x < state.cols; x++) {
+            if (!state.anchored[y][x] && state.memory[y][x] > 0) {
+              state.memory[y][x] = Math.max(0, state.memory[y][x] - fadeRate * dt);
+            }
+          }
+        }
+
+        // Mark cells visible inside flashlight cone
+        const coneHalf = curRoom === ROOM_FADED ? 0.52 : 0.65;
+        const viewDist = curRoom === ROOM_FADED ? CELL * 3.8 : CELL * 5.2;
+        const minC = Math.max(0, Math.floor((state.player.x - viewDist) / CELL));
+        const maxC = Math.min(state.cols - 1, Math.floor((state.player.x + viewDist) / CELL));
+        const minR = Math.max(0, Math.floor((state.player.y - viewDist) / CELL));
+        const maxR = Math.min(state.rows - 1, Math.floor((state.player.y + viewDist) / CELL));
+
+        for (let y = minR; y <= maxR; y++) {
+          for (let x = minC; x <= maxC; x++) {
+            const tx = (x + 0.5) * CELL;
+            const ty = (y + 0.5) * CELL;
+            const dist = Math.hypot(tx - state.player.x, ty - state.player.y);
+            if (dist <= CELL * 1.2) {
+              state.memory[y][x] = 1;
+            } else if (dist <= viewDist) {
+              let diff = Math.atan2(ty - state.player.y, tx - state.player.x) - state.player.angle;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              if (Math.abs(diff) <= coneHalf && hasLineOfSight(state.player.x, state.player.y, tx, ty)) {
+                state.memory[y][x] = Math.max(state.memory[y][x], 0.92);
+              }
+            }
+          }
+        }
+
+        // Collect Memory Fragments
+        for (const frag of state.fragments) {
+          if (!frag.collected) {
+            const fx = (frag.cx + 0.5) * CELL;
+            const fy = (frag.cy + 0.5) * CELL;
+            if (Math.hypot(state.player.x - fx, state.player.y - fy) < CELL * 0.45) {
+              frag.collected = true;
+              state.collectedCount++;
+              state.clarity = Math.min(100, state.clarity + 25);
+              Sound.playFragment();
+              if (state.collectedCount >= state.totalFragments) {
+                state.exit.unlocked = true;
+                Sound.playExitOpen();
+                showToast('모든 기억 파편을 모았습니다! 비상 탈출구가 열렸습니다!', 3200);
+              } else {
+                showToast(`기억 파편 획득 (${state.collectedCount}/${state.totalFragments})`);
+              }
+            }
+          }
+        }
+
+        // Check Exit
+        if (state.exit.unlocked) {
+          const ex = (state.exit.cx + 0.5) * CELL;
+          const ey = (state.exit.cy + 0.5) * CELL;
+          if (Math.hypot(state.player.x - ex, state.player.y - ey) < CELL * 0.45) {
+            state.gameOver = true;
+            state.bestLevel = Math.max(state.bestLevel, state.level + 1);
+            try { localStorage.setItem('backrooms_best_level', String(state.bestLevel)); } catch (_) {}
+            openModal('win');
+            return;
+          }
+        }
+
+        // Check Clarity Loss
+        if (state.clarity <= 0) {
+          state.clarity = 0;
+          state.gameOver = true;
+          updateHUD();
+          openModal('lose');
+          return;
+        }
+
+        updateHUD();
+      }
+
+      // --- Rendering ---
+      function render() {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.fillStyle = '#050504';
+        ctx.fillRect(0, 0, w, h);
+
+        const camX = w / 2 - state.player.x;
+        const camY = h / 2 - state.player.y;
+
+        ctx.save();
+        ctx.translate(camX, camY);
+
+        const pcx = Math.floor(state.player.x / CELL);
+        const pcy = Math.floor(state.player.y / CELL);
+        const curRoom = (!isWall(pcx, pcy) && state.roomType[pcy]) ? state.roomType[pcy][pcx] : ROOM_NORMAL;
+
+        // 1. Draw Remembered Map (dimmer & ghostly)
+        for (let y = 0; y < state.rows; y++) {
+          for (let x = 0; x < state.cols; x++) {
+            const mem = state.memory[y][x];
+            if (mem <= 0.02) continue;
+
+            const px = x * CELL;
+            const py = y * CELL;
+            const alpha = mem * 0.42;
+
+            if (state.grid[y][x] === 1) {
+              ctx.fillStyle = `rgba(110, 96, 52, ${alpha})`;
+              ctx.fillRect(px, py, CELL, CELL);
+              ctx.strokeStyle = `rgba(170, 150, 82, ${alpha * 0.8})`;
+              ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
+            } else {
+              const rType = state.roomType[y][x];
+              if (rType === ROOM_VIVID) {
+                ctx.fillStyle = `rgba(94, 234, 212, ${alpha * 0.35})`;
+              } else if (rType === ROOM_FADED) {
+                ctx.fillStyle = `rgba(120, 125, 135, ${alpha * 0.35})`;
+              } else {
+                ctx.fillStyle = `rgba(180, 160, 85, ${alpha * 0.25})`;
+              }
+              ctx.fillRect(px, py, CELL, CELL);
+            }
+          }
+        }
+
+        // 2. Build Raycast Visibility Polygon for Live Vision
+        const viewDist = (curRoom === ROOM_FADED ? CELL * 3.8 : CELL * 5.2) + (state.pulseTimer > 0 ? CELL * 1.4 : 0);
+        const coneHalf = curRoom === ROOM_FADED ? 0.52 : 0.65;
+        const rayCount = 96;
+        const poly = [{ x: state.player.x, y: state.player.y }];
+
+        for (let i = 0; i <= rayCount; i++) {
+          const a = state.player.angle - coneHalf + (coneHalf * 2 * i) / rayCount;
+          const hit = castRay(state.player.x, state.player.y, a, viewDist);
+          poly.push({ x: hit.x, y: hit.y });
+        }
+
+        // Clip to live vision cone + small personal aura
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(poly[0].x, poly[0].y);
+        for (let i = 1; i < poly.length; i++) {
+          ctx.lineTo(poly[i].x, poly[i].y);
+        }
+        ctx.closePath();
+        // Also small 360 aura around player
+        ctx.arc(state.player.x, state.player.y, CELL * 0.95, 0, Math.PI * 2);
+        ctx.clip();
+
+        // Draw lit floor & walls inside vision
+        const minC = Math.max(0, Math.floor((state.player.x - viewDist - CELL) / CELL));
+        const maxC = Math.min(state.cols - 1, Math.floor((state.player.x + viewDist + CELL) / CELL));
+        const minR = Math.max(0, Math.floor((state.player.y - viewDist - CELL) / CELL));
+        const maxR = Math.min(state.rows - 1, Math.floor((state.player.y + viewDist + CELL) / CELL));
+
+        for (let y = minR; y <= maxR; y++) {
+          for (let x = minC; x <= maxC; x++) {
+            const px = x * CELL;
+            const py = y * CELL;
+            if (state.grid[y][x] === 1) {
+              // Backrooms wallpaper wall
+              ctx.fillStyle = '#5c4f26';
+              ctx.fillRect(px, py, CELL, CELL);
+              ctx.fillStyle = '#473c1b';
+              ctx.fillRect(px + 4, py + 4, CELL - 8, CELL - 8);
+              ctx.strokeStyle = '#8b7739';
+              ctx.lineWidth = 1;
+              ctx.strokeRect(px + 0.5, py + 0.5, CELL - 1, CELL - 1);
+            } else {
+              const rType = state.roomType[y][x];
+              if (rType === ROOM_VIVID) {
+                ctx.fillStyle = '#243b38';
+                ctx.fillRect(px, py, CELL, CELL);
+                ctx.strokeStyle = 'rgba(94, 234, 212, 0.35)';
+                ctx.strokeRect(px + 2, py + 2, CELL - 4, CELL - 4);
+              } else if (rType === ROOM_FADED) {
+                ctx.fillStyle = '#25272b';
+                ctx.fillRect(px, py, CELL, CELL);
+                // Subtle static speckles
+                ctx.fillStyle = 'rgba(255,255,255,0.06)';
+                if (((x * 13 + y * 7 + Math.floor(state.time * 8)) % 5) === 0) {
+                  ctx.fillRect(px + 8, py + 12, 10, 2);
+                  ctx.fillRect(px + 26, py + 34, 14, 2);
+                }
+              } else {
+                // Classic moist yellow carpet
+                ctx.fillStyle = '#8a7a3e';
+                ctx.fillRect(px, py, CELL, CELL);
+                ctx.strokeStyle = 'rgba(0,0,0,0.12)';
+                ctx.strokeRect(px, py, CELL, CELL);
+              }
+            }
+          }
+        }
+
+        // Draw Memory Fragments
+        for (const frag of state.fragments) {
+          if (frag.collected) continue;
+          const fx = (frag.cx + 0.5) * CELL;
+          const fy = (frag.cy + 0.5) * CELL;
+          const bob = Math.sin(state.time * 4) * 3;
+          ctx.save();
+          ctx.translate(fx, fy + bob);
+          ctx.fillStyle = '#5eead4';
+          ctx.shadowColor = '#5eead4';
+          ctx.shadowBlur = 14;
+          ctx.beginPath();
+          ctx.moveTo(0, -10);
+          ctx.lineTo(8, 0);
+          ctx.lineTo(0, 10);
+          ctx.lineTo(-8, 0);
+          ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+
+        // Draw Exit Door
+        {
+          const ex = state.exit.cx * CELL;
+          const ey = state.exit.cy * CELL;
+          ctx.fillStyle = state.exit.unlocked ? 'rgba(52, 211, 153, 0.28)' : 'rgba(248, 113, 113, 0.2)';
+          ctx.fillRect(ex + 6, ey + 6, CELL - 12, CELL - 12);
+          ctx.strokeStyle = state.exit.unlocked ? '#34d399' : '#f87171';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(ex + 6, ey + 6, CELL - 12, CELL - 12);
+          ctx.fillStyle = state.exit.unlocked ? '#a7f3d0' : '#fca5a5';
+          ctx.font = 'bold 10px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(state.exit.unlocked ? 'EXIT' : 'LOCK', ex + CELL / 2, ey + CELL / 2);
+        }
+
+        // Flashlight radial falloff overlay
+        const grad = ctx.createRadialGradient(
+          state.player.x, state.player.y, CELL * 0.4,
+          state.player.x, state.player.y, viewDist
+        );
+        grad.addColorStop(0, 'rgba(255, 248, 210, 0.08)');
+        grad.addColorStop(0.65, 'rgba(0, 0, 0, 0.25)');
+        grad.addColorStop(1, 'rgba(5, 5, 4, 0.95)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(state.player.x - viewDist, state.player.y - viewDist, viewDist * 2, viewDist * 2);
+
+        ctx.restore(); // End vision clip
+
+        // 3. Pulse Resonance Hint (when Space is pressed)
+        if (state.pulseTimer > 0) {
+          const pulseAlpha = Math.min(1, state.pulseTimer / 1.5) * 0.7;
+          const ringR = (2.6 - state.pulseTimer) * CELL * 2.2;
+          ctx.strokeStyle = `rgba(94, 234, 212, ${pulseAlpha * 0.5})`;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(state.player.x, state.player.y, ringR, 0, Math.PI * 2);
+          ctx.stroke();
+
+          // Directional indicator toward nearest uncollected fragment or unlocked exit
+          let target = null;
+          if (state.exit.unlocked) {
+            target = { x: (state.exit.cx + 0.5) * CELL, y: (state.exit.cy + 0.5) * CELL, color: '#34d399' };
+          } else {
+            let bestDist = Infinity;
+            for (const f of state.fragments) {
+              if (f.collected) continue;
+              const fx = (f.cx + 0.5) * CELL;
+              const fy = (f.cy + 0.5) * CELL;
+              const d = Math.hypot(fx - state.player.x, fy - state.player.y);
+              if (d < bestDist) {
+                bestDist = d;
+                target = { x: fx, y: fy, color: '#5eead4' };
+              }
+            }
+          }
+          if (target) {
+            const ang = Math.atan2(target.y - state.player.y, target.x - state.player.x);
+            const ix = state.player.x + Math.cos(ang) * 34;
+            const iy = state.player.y + Math.sin(ang) * 34;
+            ctx.fillStyle = target.color;
+            ctx.beginPath();
+            ctx.arc(ix, iy, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+
+        // 4. Draw Player
+        ctx.save();
+        ctx.translate(state.player.x, state.player.y);
+        ctx.rotate(state.player.angle);
+        ctx.fillStyle = '#fef3c7';
+        ctx.beginPath();
+        ctx.arc(0, 0, state.player.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#14120b';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        // Flashlight direction nose
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.moveTo(state.player.radius - 1, -4);
+        ctx.lineTo(state.player.radius + 7, 0);
+        ctx.lineTo(state.player.radius - 1, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+
+        ctx.restore();
+
+        // 5. Screen-space Faded Room Vignette / Grain
+        if (curRoom === ROOM_FADED || state.clarity < 35) {
+          const dangerFactor = curRoom === ROOM_FADED ? 0.28 : (35 - state.clarity) / 100;
+          const vig = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.65);
+          vig.addColorStop(0, 'rgba(0,0,0,0)');
+          vig.addColorStop(1, `rgba(10, 12, 16, ${Math.min(0.72, dangerFactor + 0.25)})`);
+          ctx.fillStyle = vig;
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        // 6. Touch-drag Virtual Joystick visual feedback
+        if (state.touchJoy.active) {
+          const j = state.touchJoy;
+          const maxR = 48;
+          const dx = j.cx - j.ox;
+          const dy = j.cy - j.oy;
+          const dist = Math.hypot(dx, dy);
+          const clamped = Math.min(maxR, dist);
+          const ang = Math.atan2(dy, dx);
+          const kx = j.ox + Math.cos(ang) * clamped;
+          const ky = j.oy + Math.sin(ang) * clamped;
+
+          ctx.save();
+          ctx.strokeStyle = 'rgba(217, 194, 108, 0.45)';
+          ctx.fillStyle = 'rgba(217, 194, 108, 0.08)';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(j.ox, j.oy, maxR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          ctx.fillStyle = 'rgba(94, 234, 212, 0.65)';
+          ctx.beginPath();
+          ctx.arc(kx, ky, 18, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
+        }
+      }
+
+      // --- Resize & Main Loop ---
+      function resizeCanvas() {
+        const rect = stage.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width));
+        canvas.height = Math.max(240, Math.floor(rect.height));
+        render();
+      }
+
+      let lastTime = 0;
+      function loop(ts) {
+        if (!lastTime) lastTime = ts;
+        const dt = Math.min(0.05, (ts - lastTime) / 1000);
+        lastTime = ts;
+        update(dt);
+        render();
+        state.rafId = requestAnimationFrame(loop);
+      }
+
+      // --- Event Listeners ---
+      window.addEventListener('resize', resizeCanvas);
+
+      window.addEventListener('keydown', (e) => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+          e.preventDefault();
+        }
+        Sound.resume();
+        if (!crawlOverlay.classList.contains('hidden')) {
+          if (e.code === 'Space' || e.code === 'Enter' || e.code === 'Escape') {
+            finishCrawl();
+          }
+          return;
+        }
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+          togglePause();
+          return;
+        }
+        state.keys.add(e.code);
+        if (e.code === 'Space') {
+          triggerPulse();
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        state.keys.delete(e.code);
+      });
+
+      canvas.addEventListener('mousemove', (e) => {
+        const rect = canvas.getBoundingClientRect();
+        state.mouse.x = e.clientX - rect.left;
+        state.mouse.y = e.clientY - rect.top;
+        state.mouse.active = true;
+      });
+
+      // Mobile finger touch-drag movement on canvas
+      canvas.addEventListener('touchstart', (e) => {
+        e.preventDefault();
+        Sound.resume();
+        state.mouse.active = false;
+        if (state.paused || state.gameOver) return;
+        if (!state.touchJoy.active && e.changedTouches.length > 0) {
+          const t = e.changedTouches[0];
+          const rect = canvas.getBoundingClientRect();
+          const x = t.clientX - rect.left;
+          const y = t.clientY - rect.top;
+          state.touchJoy = { active: true, id: t.identifier, ox: x, oy: y, cx: x, cy: y };
+          state.touchDir.x = 0;
+          state.touchDir.y = 0;
+        }
+      }, { passive: false });
+
+      canvas.addEventListener('touchmove', (e) => {
+        e.preventDefault();
+        if (!state.touchJoy.active) return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === state.touchJoy.id) {
+            const rect = canvas.getBoundingClientRect();
+            state.touchJoy.cx = t.clientX - rect.left;
+            state.touchJoy.cy = t.clientY - rect.top;
+            const dx = state.touchJoy.cx - state.touchJoy.ox;
+            const dy = state.touchJoy.cy - state.touchJoy.oy;
+            const dist = Math.hypot(dx, dy);
+            if (dist > 10) {
+              state.touchDir.x = dx / dist;
+              state.touchDir.y = dy / dist;
+            } else {
+              state.touchDir.x = 0;
+              state.touchDir.y = 0;
+            }
+            break;
+          }
+        }
+      }, { passive: false });
+
+      function endTouchJoy(e) {
+        if (!state.touchJoy.active) return;
+        for (const t of e.changedTouches) {
+          if (t.identifier === state.touchJoy.id) {
+            state.touchJoy.active = false;
+            state.touchJoy.id = null;
+            state.touchDir.x = 0;
+            state.touchDir.y = 0;
+            break;
+          }
+        }
+      }
+      canvas.addEventListener('touchend', endTouchJoy, { passive: true });
+      canvas.addEventListener('touchcancel', endTouchJoy, { passive: true });
+
+      pulseBtn.addEventListener('click', triggerPulse);
+      touchPulseBtn.addEventListener('click', triggerPulse);
+      pauseBtn.addEventListener('click', togglePause);
+      muteBtn.addEventListener('click', () => {
+        Sound.resume();
+        Sound.toggleMute();
+      });
+      helpBtn.addEventListener('click', () => {
+        if (!crawlOverlay.classList.contains('hidden')) finishCrawl();
+        openModal('help');
+      });
+      restartBtn.addEventListener('click', () => {
+        Sound.resume();
+        crawlOverlay.classList.add('hidden');
+        state.level = 1;
+        generateLevel(1);
+        closeModal();
+        showToast('새로운 백룸 미로가 생성되었습니다.');
+      });
+
+      crawlSkipBtn.addEventListener('click', () => {
+        Sound.resume();
+        finishCrawl();
+      });
+      crawlContent.addEventListener('animationend', finishCrawl);
+
+      modalActionBtn.addEventListener('click', () => {
+        Sound.resume();
+        if (state.modalMode === 'win') {
+          state.level += 1;
+          generateLevel(state.level);
+        } else if (state.modalMode === 'lose') {
+          state.level = 1;
+          generateLevel(1);
+        }
+        closeModal();
+      });
+
+      window.onload = () => {
+        generateLevel(1);
+        resizeCanvas();
+        state.paused = true;
+        modalOverlay.classList.add('hidden');
+        crawlOverlay.classList.remove('hidden');
+        if (state.rafId) cancelAnimationFrame(state.rafId);
+        state.rafId = requestAnimationFrame(loop);
+      };
+    })();
+  </script>
+</body>
+</html>
